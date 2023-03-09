@@ -98,6 +98,10 @@
 
 static struct mii_bus *miibus = NULL;
 
+#ifdef IN_DUAL_QCA808X_PHY
+static struct mii_bus *miibus_list[PHY_MAX_ADDR] = { NULL };
+#endif
+
 extern struct qca_phy_priv **qca_phy_priv_global;
 extern ssdk_dt_global_t ssdk_dt_global;
 extern ssdk_chip_type SSDK_CURRENT_CHIP_TYPE;
@@ -113,6 +117,12 @@ struct mutex switch_mdio_lock;
 #define MDM_LE_NTN3_MDIO_BUS_NAME		"tc956xmac"
 #define MDM_LE_NTN3_MDIO_BUS_ID			0x1
 #define MDM_LE_NTN3_MDIO_PHY_ID			0x1c
+
+#ifdef IN_DUAL_QCA808X_PHY
+#define MDM_LE_NTN3_MDIO_BUS_ID2		0x0
+#define MDM_LE_NTN3_MDIO_PHY_ID2		0xc
+#endif
+
 #endif
 
 #ifdef BOARD_IPQ806X
@@ -243,7 +253,11 @@ sw_error_t
 qca_ar8327_phy_read(a_uint32_t dev_id, a_uint32_t phy_addr,
                            a_uint32_t reg, a_uint16_t* data)
 {
-	struct mii_bus *bus = miibus;
+#ifdef IN_DUAL_QCA808X_PHY
+		struct mii_bus *bus = miibus_list[phy_addr];
+#else
+		struct mii_bus *bus = miibus;
+#endif
 
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
@@ -264,7 +278,11 @@ sw_error_t
 qca_ar8327_phy_write(a_uint32_t dev_id, a_uint32_t phy_addr,
                             a_uint32_t reg, a_uint16_t data)
 {
-	struct mii_bus *bus = miibus;
+#ifdef IN_DUAL_QCA808X_PHY
+		struct mii_bus *bus = miibus_list[phy_addr];
+#else
+		struct mii_bus *bus = miibus;
+#endif
 
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
@@ -285,7 +303,11 @@ void
 qca_ar8327_phy_dbg_write(a_uint32_t dev_id, a_uint32_t phy_addr,
                                 a_uint16_t dbg_addr, a_uint16_t dbg_data)
 {
-	struct mii_bus *bus = miibus;
+#ifdef IN_DUAL_QCA808X_PHY
+		struct mii_bus *bus = miibus_list[phy_addr];
+#else
+		struct mii_bus *bus = miibus;
+#endif
 
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
@@ -303,7 +325,11 @@ void
 qca_ar8327_phy_dbg_read(a_uint32_t dev_id, a_uint32_t phy_addr,
 		                a_uint16_t dbg_addr, a_uint16_t *dbg_data)
 {
-	struct mii_bus *bus = miibus;
+#ifdef IN_DUAL_QCA808X_PHY
+		struct mii_bus *bus = miibus_list[phy_addr];
+#else
+		struct mii_bus *bus = miibus;
+#endif
 
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
@@ -322,7 +348,11 @@ void
 qca_ar8327_mmd_write(a_uint32_t dev_id, a_uint32_t phy_addr,
                           a_uint16_t addr, a_uint16_t data)
 {
+#ifdef IN_DUAL_QCA808X_PHY
+	struct mii_bus *bus = miibus_list[phy_addr];
+#else
 	struct mii_bus *bus = miibus;
+#endif
 
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
@@ -542,6 +572,11 @@ static int miibus_mdm_get(const char *mdio_bus_name, int mdio_bus_id, int mdio_p
 	phydev	= to_phy_device(miidev);
 	miibus = phydev->mdio.bus;
 
+#ifdef IN_DUAL_QCA808X_PHY
+	miibus_list[mdio_phy_id] = miibus;
+	printk("%s for dual qca808x phy#[%d]\n", __func__, mdio_phy_id);
+#endif
+
 	if (!try_module_get(miibus->owner)) {
 		printk("cannot get mii bus module reference\n");
 		return 1;
@@ -580,6 +615,11 @@ static int miibus_mdm_get_by_busid(const char *mdio_bus_name, int mdio_bus_id, i
 		return 1;
 	}
 
+#ifdef IN_DUAL_QCA808X_PHY
+	miibus_list[mdio_phy_id] = miibus;
+	printk("%s for dual qca808x phy#[%d]\n", __func__, mdio_phy_id);
+#endif
+
 	printk("mdio read phy:%d reg:1=0x%04x\n", mdio_phy_id, mdiobus_read(miibus, mdio_phy_id, 1));
 	return 0;
 }
@@ -603,9 +643,17 @@ static int miibus_get(a_uint32_t dev_id)
 {
 #ifdef BOARD_MDM_LE
 	if(miibus_mdm_get(MDM_LE_MDIO_BUS_NAME, MDM_LE_MDIO_BUS_ID, MDM_LE_MDIO_PHY_ID)) {
-		if(miibus_mdm_get(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID, MDM_LE_NTN3_MDIO_PHY_ID)) {
+		if(miibus_mdm_get(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID, MDM_LE_NTN3_MDIO_PHY_ID)
+#ifdef IN_DUAL_QCA808X_PHY
+			|| miibus_mdm_get(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID2, MDM_LE_NTN3_MDIO_PHY_ID2)
+#endif
+		) {
 	#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 0, 0))
-			if(miibus_mdm_get_by_busid(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID, MDM_LE_NTN3_MDIO_PHY_ID))
+			if(miibus_mdm_get_by_busid(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID, MDM_LE_NTN3_MDIO_PHY_ID) 
+#ifdef IN_DUAL_QCA808X_PHY
+			|| miibus_mdm_get_by_busid(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID2, MDM_LE_NTN3_MDIO_PHY_ID2)
+#endif
+			)
 	#endif
 				return 1;
 		}

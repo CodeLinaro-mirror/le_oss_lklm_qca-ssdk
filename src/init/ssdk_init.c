@@ -3036,6 +3036,9 @@ static sw_error_t ssdk_dt_qca808x_default(ssdk_init_cfg *cfg, a_uint32_t num, a_
 	ssdk_dt_priv->ess_clk= ERR_PTR(-ENOENT);
 	ssdk_dt_priv->cmnblk_clk = ERR_PTR(-ENOENT);
 	ssdk_dt_priv->switch_reg_access_mode = HSL_REG_MDIO;
+#ifdef IN_DUAL_QCA808X_PHY
+	qca_ssdk_phy_address_set(dev_id, 4, 12);
+#endif
 	qca_ssdk_phy_address_set(dev_id, 5, 28);
 	ssdk_dt_priv->port_cfg.cpu_bmp = 0x1;
 	ssdk_dt_priv->port_cfg.lan_bmp = 0x3e;

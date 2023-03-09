@@ -758,5 +758,7 @@ static struct mdio_device_id __maybe_unused qca808x_tbl[] = {
     { PHY_ID_MATCH_MODEL(QCA8081_PHY_V1_1) },
     { }
 };
+#ifndef IN_DUAL_QCA808X_PHY
 MODULE_DEVICE_TABLE(mdio, qca808x_tbl);
+#endif
 #endif
